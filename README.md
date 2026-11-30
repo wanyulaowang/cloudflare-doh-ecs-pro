@@ -94,6 +94,28 @@ https://doh.example.com/your-doh-path
 - 在 Cloudflare 控制台配置 WAF 或速率限制。
 - Worker 只做协议校验和上游转发，不能完全阻止知道路径的恶意访问。
 
+## 配置文件适用场景
+
+不同使用者应选择不同的配置文件：
+
+| 使用情况 | 应使用的配置 | 说明 |
+|---|---|---|
+| 第一次使用模板、点击 Deploy to Cloudflare | `wrangler.jsonc` | 面向公开模板用户，包含默认变量和占位 KV ID |
+| 已有 Worker，且希望保留控制台里的自定义变量 | `wrangler.production.jsonc` | 启用 `keep_vars`，不会覆盖 Dashboard 中的 `DOH_PATH` / `JSON_PATH` |
+| 本地开发或直接部署到你自己的 Cloudflare 账号 | `npm run deploy:production` | 使用 `wrangler.production.jsonc` |
+| 从一键部署生成的仓库继续维护 | 按需选择 | 如果只改代码不管理路径，可继续用默认配置；如果要保留 Dashboard 中的自定义路径，请使用 production 配置 |
+
+简单来说：
+
+- **新用户 / 一键部署**：用 `wrangler.jsonc`
+- **已有 Worker / 本地开发 / 你自己的生产部署**：用 `wrangler.production.jsonc`
+- **想保留 Cloudflare Dashboard 中的自定义路径**：必须使用 `wrangler.production.jsonc`，并开启 `keep_vars`
+
+命令对应关系：
+
+- `npm run deploy` 使用 `wrangler.jsonc`
+- `npm run deploy:production` 使用 `wrangler.production.jsonc`
+
 ## 一键部署
 
 1. 把仓库推送到公开 GitHub 或 GitLab。
@@ -103,11 +125,20 @@ https://doh.example.com/your-doh-path
 5. 部署完成后绑定自定义域名；模板默认关闭 `.workers.dev`，避免形成公开解析器入口。
 6. 在自定义域名上配置 Cloudflare WAF 或速率限制后再对外分享。
 
-`wrangler.jsonc` 使用全 0 占位 KV ID，供 Deploy to Cloudflare 解析并自动替换。不要把真实 KV ID 提交到公开仓库；已有 Worker 或本地部署请使用 `wrangler.production.jsonc`。生产上线前请阅读 [SECURITY.md](SECURITY.md)。
+`wrangler.jsonc` 使用全 0 占位 KV ID，供 Deploy to Cloudflare 解析并自动替换。不要把真实 KV ID 提交到公开仓库。
+
+如果你是第一次使用这个模板，请使用 `wrangler.jsonc` 或一键部署；`wrangler.production.jsonc` 主要面向已有 Worker、本地开发或你自己的生产部署。生产上线前请阅读 [SECURITY.md](SECURITY.md)。
 
 ## 手动在 Cloudflare Workers 新建 Worker
 
-如果你不想使用一键部署，也可以在 Cloudflare 控制台手动新建 Worker 并连接本仓库。推荐配置如下。
+如果你不想使用一键部署，也可以在 Cloudflare 控制台手动新建 Worker 并连接本仓库。
+
+下面这套配置适合两类人：
+
+- 已经创建过 Worker，希望继续部署到同一个 Worker
+- 希望本地开发时直接部署到自己的 Cloudflare 账号
+
+如果你是第一次使用模板，建议优先选择一键部署；一键部署会使用 `wrangler.jsonc`，并自动创建 KV。
 
 ### 基础参数
 
@@ -120,7 +151,7 @@ https://doh.example.com/your-doh-path
 | Compatibility date | `2026-11-23` |
 | Root directory | `/` |
 | Build command | `npm ci` |
-| Deploy command | `npx wrangler deploy --config wrangler.production.jsonc` |
+| Deploy command | `npm run deploy:production` |
 | KV binding | `RULES_KV`，使用 `wrangler.production.jsonc` 继承或自动创建 |
 | Cron Trigger | `17 3 * * *` |
 | Observability | `enabled: true`，`redact_query_string: true` |
@@ -143,7 +174,7 @@ https://doh.example.com/your-doh-path
 | `GLOBAL_DOH_URL` | `https://dns.google/dns-query` | 查询未命中国内域名规则时优先使用的 DoH 上游地址。 |
 | `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` | 国外组主上游失败时使用的备用 DoH 地址。 |
 
-生产环境建议把 `DOH_PATH` 和 `JSON_PATH` 改成高熵随机路径。
+在 Cloudflare Worker 的 **Settings → Variables & Secrets** 中设置 `DOH_PATH` 和 `JSON_PATH` 为高熵随机路径。`wrangler.production.jsonc` 启用了 `keep_vars`，使用 `npm run deploy:production` 重新部署时会保留控制台设置的路径。
 
 ### 建议的上线顺序
 
@@ -171,7 +202,7 @@ npx wrangler kv namespace create RULES_KV
 
 3. 本地或已有 Worker 部署请执行 `npm run deploy:production`；`wrangler.production.jsonc` 不包含 KV ID，可自动创建或继承同名绑定。
 
-4. 建议修改 `DOH_PATH` 和 `JSON_PATH` 为高熵路径。
+4. 在 Cloudflare Worker 的 **Settings → Variables & Secrets** 中设置 `DOH_PATH` 和 `JSON_PATH` 为高熵路径。
 
 5. 验证：
 
@@ -187,7 +218,10 @@ npm run deploy:dry-run
 npm run deploy:production
 ```
 
-如果是从 Deploy to Cloudflare 一键部署生成的仓库，Cloudflare 会把 `wrangler.jsonc` 中的占位 KV ID 替换为真实 ID；此时继续使用 `npm run deploy` 即可。
+如果是从 Deploy to Cloudflare 一键部署生成的仓库，Cloudflare 会把 `wrangler.jsonc` 中的占位 KV ID 替换为真实 ID。
+
+- 只做一次性部署：可以继续使用 `npm run deploy`
+- 后续会持续从这个仓库部署：建议改用 `npm run deploy:production`，避免默认配置覆盖 Dashboard 里的自定义路径
 
 部署完成后，首次国内域名查询会从 KV 读取规则；如果 KV 为空，Worker 会自动下载并初始化规则。Cron Trigger 每日更新规则，更新失败时继续使用旧版本。
 

@@ -4,6 +4,7 @@
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-23",
 	"workers_dev": false,
+	"keep_vars": true,
 	"observability": {
 		"enabled": true,
 		"redact_query_string": true
@@ -14,8 +15,6 @@
 		}
 	],
 	"vars": {
-		"DOH_PATH": "/doh",
-		"JSON_PATH": "/resolve",
 		"DOMESTIC_DOH_URL": "https://doh.pub/dns-query",
 		"DOMESTIC_FALLBACK_DOH_URL": "https://dns.alidns.com/dns-query",
 		"GLOBAL_DOH_URL": "https://dns.google/dns-query",
