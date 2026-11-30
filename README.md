@@ -6,6 +6,14 @@
 
 本项目基于 [Akiiia/cloudflare-doh-ecs](https://github.com/Akiiia/cloudflare-doh-ecs) 的 MIT 实现二开，保留并重写了 DNS 解析、ECS 注入、规则匹配和上游回退逻辑。
 
+## 相关文档
+
+- [上游 ECS 实测报告](UPSTREAM_ECS_TESTING.md)
+- [客户端接入指南](CLIENT_SETUP.md)
+- [Cloudflare WAF 配置建议](WAF_SETUP.md)
+- [首页自定义说明](HOMEPAGE_CUSTOMIZATION.md)
+- [安全部署清单](SECURITY.md)
+
 ## 当前策略
 
 按查询域名进行分流：
@@ -76,9 +84,9 @@ https://doh.example.com/your-doh-path
 
 详细配置步骤见 [CLIENT_SETUP.md](CLIENT_SETUP.md)。
 
-## 防扫描建议
+## 安全防护
 
-默认路径 `/doh` 和 `/resolve` 便于测试，但生产环境建议改成高熵路径，例如：
+默认路径 `/doh` 和 `/resolve` 只适合测试。生产环境建议改成高熵随机路径，例如：
 
 ```json
 {
@@ -90,11 +98,13 @@ https://doh.example.com/your-doh-path
 建议：
 
 - 不要把真实生产路径提交到公开仓库。
-- 绑定自定义域名，避免部分网络无法访问 `.workers.dev`。
-- 在 Cloudflare 控制台配置 WAF 或速率限制。
-- Worker 只做协议校验和上游转发，不能完全阻止知道路径的恶意访问。
+- 绑定自定义域名；本项目默认关闭 `.workers.dev`。
+- 在 Cloudflare 上配置 WAF、Rate Limiting 或 Access。
+- 不要把高熵路径当作唯一访问控制。
 
-## 配置文件适用场景
+详细的 Cloudflare WAF 配置建议见 [WAF_SETUP.md](WAF_SETUP.md)。
+
+## 部署配置选择
 
 不同使用者应选择不同的配置文件：
 
@@ -103,13 +113,7 @@ https://doh.example.com/your-doh-path
 | 第一次使用模板、点击 Deploy to Cloudflare | `wrangler.jsonc` | 面向公开模板用户，包含默认变量和占位 KV ID |
 | 已有 Worker，且希望保留控制台里的自定义变量 | `wrangler.production.jsonc` | 启用 `keep_vars`，不会覆盖 Dashboard 中的 `DOH_PATH` / `JSON_PATH` |
 | 本地开发或直接部署到你自己的 Cloudflare 账号 | `npm run deploy:production` | 使用 `wrangler.production.jsonc` |
-| 从一键部署生成的仓库继续维护 | 按需选择 | 如果只改代码不管理路径，可继续用默认配置；如果要保留 Dashboard 中的自定义路径，请使用 production 配置 |
-
-简单来说：
-
-- **新用户 / 一键部署**：用 `wrangler.jsonc`
-- **已有 Worker / 本地开发 / 你自己的生产部署**：用 `wrangler.production.jsonc`
-- **想保留 Cloudflare Dashboard 中的自定义路径**：必须使用 `wrangler.production.jsonc`，并开启 `keep_vars`
+| 从一键部署生成的仓库继续维护 | 按需选择 | 只改代码可用默认配置；要保留 Dashboard 自定义路径，请用 production 配置 |
 
 命令对应关系：
 
@@ -123,7 +127,7 @@ https://doh.example.com/your-doh-path
 3. 部署前把 `DOH_PATH` 和 `JSON_PATH` 改成高熵随机路径。
 4. 点击按钮，Cloudflare 会自动创建并绑定 `RULES_KV`。
 5. 部署完成后绑定自定义域名；模板默认关闭 `.workers.dev`，避免形成公开解析器入口。
-6. 在自定义域名上配置 Cloudflare WAF 或速率限制后再对外分享。
+6. 在自定义域名上按 [WAF_SETUP.md](WAF_SETUP.md) 配置防护后再对外分享。
 
 `wrangler.jsonc` 使用全 0 占位 KV ID，供 Deploy to Cloudflare 解析并自动替换。不要把真实 KV ID 提交到公开仓库。
 
@@ -163,16 +167,9 @@ https://doh.example.com/your-doh-path
 - 如果你在控制台手动选择已有 KV 命名空间，绑定名必须保持 `RULES_KV`，但不要把真实 KV ID 提交到公开仓库。
 - `workers.dev` 默认关闭；如需公网访问，请绑定自定义域名。
 
-### 需要填写或确认的环境变量
+### 环境变量
 
-| 变量 | 默认值 | 用途 |
-|---|---|---|
-| `DOH_PATH` | `/doh` | RFC 8484 DoH 客户端连接 Worker 的路径，支持 GET 和 POST。 |
-| `JSON_PATH` | `/resolve` | JSON DNS 查询接口的路径，通过 GET 提交域名和记录类型。 |
-| `DOMESTIC_DOH_URL` | `https://doh.pub/dns-query` | 查询命中国内域名规则时优先使用的 DoH 上游地址。 |
-| `DOMESTIC_FALLBACK_DOH_URL` | `https://dns.alidns.com/dns-query` | 国内组主上游失败时使用的备用 DoH 地址。 |
-| `GLOBAL_DOH_URL` | `https://dns.google/dns-query` | 查询未命中国内域名规则时优先使用的 DoH 上游地址。 |
-| `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` | 国外组主上游失败时使用的备用 DoH 地址。 |
+需要配置的变量见下方「环境变量」章节。
 
 在 Cloudflare Worker 的 **Settings → Variables & Secrets** 中设置 `DOH_PATH` 和 `JSON_PATH` 为高熵随机路径。`wrangler.production.jsonc` 启用了 `keep_vars`，使用 `npm run deploy:production` 重新部署时会保留控制台设置的路径。
 
@@ -184,7 +181,7 @@ https://doh.example.com/your-doh-path
 4. 绑定或自动创建 `RULES_KV`。
 5. 确认环境变量和 Cron Trigger。
 6. 绑定自定义域名。
-7. 在自定义域名上配置 WAF、速率限制或 Access。
+7. 在自定义域名上按 [WAF_SETUP.md](WAF_SETUP.md) 配置 WAF、速率限制或 Access。
 
 ## 部署
 
@@ -225,7 +222,7 @@ npm run deploy:production
 
 部署完成后，首次国内域名查询会从 KV 读取规则；如果 KV 为空，Worker 会自动下载并初始化规则。Cron Trigger 每日更新规则，更新失败时继续使用旧版本。
 
-## 配置
+## 环境变量
 
 | 变量 | 默认值 | 用途 |
 |---|---|---|
