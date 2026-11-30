@@ -120,7 +120,7 @@ https://doh.example.com/your-doh-path
 | Compatibility date | `2026-11-23` |
 | Root directory | `/` |
 | Build command | `npm ci` |
-| Deploy command | `npx wrangler deploy --config wrangler.production.jsonc` |
+| Deploy command | `npm run deploy:production` |
 | KV binding | `RULES_KV`，使用 `wrangler.production.jsonc` 继承或自动创建 |
 | Cron Trigger | `17 3 * * *` |
 | Observability | `enabled: true`，`redact_query_string: true` |
@@ -143,7 +143,7 @@ https://doh.example.com/your-doh-path
 | `GLOBAL_DOH_URL` | `https://dns.google/dns-query` | 查询未命中国内域名规则时优先使用的 DoH 上游地址。 |
 | `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` | 国外组主上游失败时使用的备用 DoH 地址。 |
 
-生产环境建议把 `DOH_PATH` 和 `JSON_PATH` 改成高熵随机路径。
+在 Cloudflare Worker 的 **Settings → Variables & Secrets** 中设置 `DOH_PATH` 和 `JSON_PATH` 为高熵随机路径。`wrangler.production.jsonc` 启用了 `keep_vars`，使用 `npm run deploy:production` 重新部署时会保留控制台设置的路径。
 
 ### 建议的上线顺序
 
@@ -171,7 +171,7 @@ npx wrangler kv namespace create RULES_KV
 
 3. 本地或已有 Worker 部署请执行 `npm run deploy:production`；`wrangler.production.jsonc` 不包含 KV ID，可自动创建或继承同名绑定。
 
-4. 建议修改 `DOH_PATH` 和 `JSON_PATH` 为高熵路径。
+4. 在 Cloudflare Worker 的 **Settings → Variables & Secrets** 中设置 `DOH_PATH` 和 `JSON_PATH` 为高熵路径。
 
 5. 验证：
 
