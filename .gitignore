@@ -9,3 +9,4 @@ manual-upload/
 .env.*
 .npmrc
 .serena/
+logs/
