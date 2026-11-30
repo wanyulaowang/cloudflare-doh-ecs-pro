@@ -24,8 +24,7 @@
       "KV"
     ],
     "categories": [
-      "dns",
-      "network"
+      "storage"
     ],
     "docs_url": "https://developers.cloudflare.com/workers/",
     "bindings": {
