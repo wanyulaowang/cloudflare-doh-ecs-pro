@@ -134,14 +134,14 @@ https://doh.example.com/your-doh-path
 
 ### 需要填写或确认的环境变量
 
-| 变量 | 默认值 |
-|---|---|
-| `DOH_PATH` | `/doh` |
-| `JSON_PATH` | `/resolve` |
-| `DOMESTIC_DOH_URL` | `https://doh.pub/dns-query` |
-| `DOMESTIC_FALLBACK_DOH_URL` | `https://dns.alidns.com/dns-query` |
-| `GLOBAL_DOH_URL` | `https://dns.google/dns-query` |
-| `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` |
+| 变量 | 默认值 | 用途 |
+|---|---|---|
+| `DOH_PATH` | `/doh` | RFC 8484 DoH 客户端连接 Worker 的路径，支持 GET 和 POST。 |
+| `JSON_PATH` | `/resolve` | JSON DNS 查询接口的路径，通过 GET 提交域名和记录类型。 |
+| `DOMESTIC_DOH_URL` | `https://doh.pub/dns-query` | 查询命中国内域名规则时优先使用的 DoH 上游地址。 |
+| `DOMESTIC_FALLBACK_DOH_URL` | `https://dns.alidns.com/dns-query` | 国内组主上游失败时使用的备用 DoH 地址。 |
+| `GLOBAL_DOH_URL` | `https://dns.google/dns-query` | 查询未命中国内域名规则时优先使用的 DoH 上游地址。 |
+| `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` | 国外组主上游失败时使用的备用 DoH 地址。 |
 
 生产环境建议把 `DOH_PATH` 和 `JSON_PATH` 改成高熵随机路径。
 
@@ -193,14 +193,14 @@ npm run deploy:production
 
 ## 配置
 
-| 变量 | 默认值 |
-|---|---|
-| `DOH_PATH` | `/doh` |
-| `JSON_PATH` | `/resolve` |
-| `DOMESTIC_DOH_URL` | `https://doh.pub/dns-query` |
-| `DOMESTIC_FALLBACK_DOH_URL` | `https://dns.alidns.com/dns-query` |
-| `GLOBAL_DOH_URL` | `https://dns.google/dns-query` |
-| `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` |
+| 变量 | 默认值 | 用途 |
+|---|---|---|
+| `DOH_PATH` | `/doh` | RFC 8484 DoH 客户端连接 Worker 的路径，支持 GET 和 POST。 |
+| `JSON_PATH` | `/resolve` | JSON DNS 查询接口的路径，通过 GET 提交域名和记录类型。 |
+| `DOMESTIC_DOH_URL` | `https://doh.pub/dns-query` | 查询命中国内域名规则时优先使用的 DoH 上游地址。 |
+| `DOMESTIC_FALLBACK_DOH_URL` | `https://dns.alidns.com/dns-query` | 国内组主上游失败时使用的备用 DoH 地址。 |
+| `GLOBAL_DOH_URL` | `https://dns.google/dns-query` | 查询未命中国内域名规则时优先使用的 DoH 上游地址。 |
+| `GLOBAL_FALLBACK_DOH_URL` | `https://cloudflare-dns.com/dns-query` | 国外组主上游失败时使用的备用 DoH 地址。 |
 
 上游只允许 HTTPS URL，且主机名必须属于 DNSPod、AliDNS、Google DNS 或 Cloudflare DNS 的固定 allowlist；同时禁止用户名、密码、查询串和私网地址，避免 SSRF。
 
