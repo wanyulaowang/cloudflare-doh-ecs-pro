@@ -1,5 +1,9 @@
 import { toArrayBuffer } from "./binary";
-import { BodyTooLargeError, readBodyUpTo } from "./body";
+import {
+  BodyReadTimeoutError,
+  BodyTooLargeError,
+  readBodyUpTo
+} from "./body";
 import type { Env, RuleManifest } from "./types";
 
 export const RULES_URL =
@@ -9,6 +13,7 @@ export const MAX_RULE_BYTES = 8 * 1024 * 1024;
 const MIN_RULE_BYTES = 32;
 const CACHE_RECHECK_MS = 15 * 60 * 1000;
 const RULES_DOWNLOAD_TIMEOUT_MS = 10 * 1000;
+const BOOTSTRAP_RETRY_MS = 30 * 1000;
 const encoder = new TextEncoder();
 
 export interface RuleIndex {
@@ -29,8 +34,7 @@ export interface LoadedRules {
 export type RuleUpdateResult = "updated" | "unchanged";
 
 let cachedRules: LoadedRules | null = null;
-let rulesLoadPromise: Promise<LoadedRules | null> | null = null;
-let bootstrapPromise: Promise<RuleUpdateResult> | null = null;
+let bootstrapAttemptedAt = 0;
 
 function startsWithAscii(
   data: Uint8Array,
@@ -388,11 +392,11 @@ export async function getRules(
   now = Date.now(),
   force = false
 ): Promise<LoadedRules | null> {
-  if (rulesLoadPromise !== null) return rulesLoadPromise;
-  rulesLoadPromise = refreshRules(env, now, force).finally(() => {
-    rulesLoadPromise = null;
-  });
-  return rulesLoadPromise;
+  // Do not cache a Promise in module-global state. Cloudflare's
+  // handle_cross_request_promise_resolution semantics require a Promise to settle
+  // in the request that created it; sharing one across requests can leave later
+  // invocations with a promise whose originating request has already ended.
+  return refreshRules(env, now, force);
 }
 
 async function rejectRulesResponse(
@@ -444,12 +448,14 @@ export async function updateRules(
 
     let data: Uint8Array;
     try {
-      data = await readBodyUpTo(response, MAX_RULE_BYTES);
+      data = await readBodyUpTo(response, MAX_RULE_BYTES, timeoutMs);
     } catch (error) {
       if (error instanceof BodyTooLargeError) {
         throw new Error("rules_download_too_large");
       }
-      if (controller.signal.aborted) throw new Error("rules_download_timeout");
+      if (controller.signal.aborted || error instanceof BodyReadTimeoutError) {
+        throw new Error("rules_download_timeout");
+      }
       throw error;
     }
     const buffer = toArrayBuffer(data);
@@ -527,18 +533,21 @@ export async function ensureRules(
   if (current !== null) return current;
 
   // 首次部署时启动后台规则初始化，但不让当前 DNS 查询等待外部规则源。
-  // 调用方应通过 ExecutionContext.waitUntil 注册该 Promise，避免响应完成后被取消。
-  if (bootstrapPromise === null) {
-    bootstrapPromise = updateRules(env).finally(() => {
-      bootstrapPromise = null;
-    });
+  // 每个请求都必须创建并注册自己的 Promise；不要把模块全局 Promise 传给另一个
+  // 请求的 ExecutionContext.waitUntil，否则 Cloudflare 会认为它来自已经结束的请求。
+  const now = Date.now();
+  if (bootstrapAttemptedAt === 0 || now - bootstrapAttemptedAt >= BOOTSTRAP_RETRY_MS) {
+    bootstrapAttemptedAt = now;
+    const bootstrap = updateRules(env).then(
+      () => undefined,
+      () => console.warn("rules_bootstrap_failed")
+    );
+    if (scheduleBackground !== undefined) scheduleBackground(bootstrap);
   }
-  if (scheduleBackground !== undefined) scheduleBackground(bootstrapPromise);
   return null;
 }
 
 export function resetRuleCacheForTest(): void {
   cachedRules = null;
-  rulesLoadPromise = null;
-  bootstrapPromise = null;
+  bootstrapAttemptedAt = 0;
 }

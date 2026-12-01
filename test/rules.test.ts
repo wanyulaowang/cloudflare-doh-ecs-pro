@@ -69,6 +69,14 @@ describe("byte-level rules", () => {
     expect(fallback?.version).toBe(current.version);
   });
 
+  it("does not share a refresh promise across requests", async () => {
+    const current = await envWithRules();
+    const first = getRules(current.env, 1000, true);
+    const second = getRules(current.env, 1001, true);
+    expect(first).not.toBe(second);
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+  });
+
   it("rejects active rules whose KV hash differs from the manifest", async () => {
     const current = await envWithRules();
     const stored = current.kv.values.get(current.version);
@@ -125,6 +133,32 @@ describe("byte-level rules", () => {
         1
       )
     ).rejects.toThrowError("rules_download_timeout");
+    expect(kv.values.size).toBe(0);
+  });
+
+  it("times out when the rules response body stalls", async () => {
+    const kv = new MemoryKv();
+    const stalled = {
+      cancelled: false,
+      stream: new ReadableStream<Uint8Array>({
+        start() {
+          // Deliberately do not enqueue or close.
+        },
+        cancel() {
+          stalled.cancelled = true;
+        }
+      })
+    };
+    const fetcher = vi.fn(async () =>
+      new Response(stalled.stream, {
+        headers: { "content-type": "text/plain" }
+      })
+    );
+
+    await expect(
+      updateRules({ RULES_KV: kv.asBinding() }, fetcher as unknown as typeof fetch, 1)
+    ).rejects.toThrowError("rules_download_timeout");
+    expect(stalled.cancelled).toBe(true);
     expect(kv.values.size).toBe(0);
   });
 
