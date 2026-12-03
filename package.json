@@ -11,10 +11,10 @@
     "deploy:dry-run": "wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261125.1",
+    "@cloudflare/workers-types": "5.20261129.1",
     "typescript": "7.0.2",
-    "vitest": "5.1.1",
-    "wrangler": "4.168.0"
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
   },
   "description": "DoH proxy on Cloudflare Workers with RFC 8484, JSON API, domestic ECS, and split routing.",
   "cloudflare": {
